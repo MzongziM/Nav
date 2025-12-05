@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>Nav OS v5.5 (Import/Export)</title>
+		<!-- 引入 SortableJS 库 -->
+		<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+		<link
+			href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;600&display=swap"
+			rel="stylesheet">
+		<style>
+			/* ================= 变量定义 (默认暗黑) ================= */
+			:root {
+				--glass-bg: rgba(15, 15, 15, 0.75);
+				--glass-border: rgba(255, 255, 255, 0.08);
+				--accent-color: #00bcd4;
+				/* 赛博蓝 */
+				--danger-color: #ff4757;
+				--text-main: #ffffff;
+				--text-sub: rgba(255, 255, 255, 0.5);
+				--bg-color: #111;
+				--input-bg: rgba(20, 20, 20, 0.6);
+				--modal-bg: #1e1e1e;
+				--hover-bg: rgba(255, 255, 255, 0.1);
+				--radius-l: 24px;
+				--radius-m: 12px;
+				--shadow-soft: 0 20px 40px rgba(0, 0, 0, 0.4);
+			}
+
+			/* === 明亮主题 (Light) === */
+			body.theme-light {
+				--glass-bg: rgba(255, 255, 255, 0.75);
+				--glass-border: rgba(0, 0, 0, 0.1);
+				--accent-color: #007aff;
+				--text-main: #333333;
+				--text-sub: rgba(0, 0, 0, 0.5);
+				--bg-color: #f2f2f7;
+				--input-bg: rgba(255, 255, 255, 0.85);
+				--modal-bg: #ffffff;
+				--hover-bg: rgba(0, 0, 0, 0.05);
+				--shadow-soft: 0 20px 40px rgba(0, 0, 0, 0.1);
+			}
+
+			/* === 护眼主题 (Eye Care) === */
+			body.theme-eyecare {
+				--glass-bg: rgba(242, 236, 222, 0.85);
+				--glass-border: rgba(140, 120, 100, 0.15);
+				--accent-color: #7a8b69;
+				--text-main: #5c4b37;
+				--text-sub: rgba(92, 75, 55, 0.6);
+				--bg-color: #e3dac9;
+				--input-bg: rgba(253, 249, 243, 0.9);
+				--modal-bg: #f7f3e8;
+				--hover-bg: rgba(92, 75, 55, 0.08);
+				--shadow-soft: 0 20px 40px rgba(92, 75, 55, 0.15);
+			}
+
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+				outline: none;
+			}
+
+			body {
+				font-family: 'Inter', sans-serif;
+				height: 100vh;
+				overflow: hidden;
+				display: flex;
+				color: var(--text-main);
+				background-color: var(--bg-color);
+				background-size: cover;
+				background-position: center;
+				transition: background-image 0.5s ease, color 0.3s, background-color 0.3s;
+			}
+
+			.bg-overlay {
+				position: absolute;
+				inset: 0;
+				background: rgba(0, 0, 0, 0.2);
+				backdrop-filter: blur(10px);
+				z-index: -1;
+				transition: all 0.5s;
+			}
+
+			body.theme-light .bg-overlay,
+			body.theme-eyecare .bg-overlay {
+				background: rgba(255, 255, 255, 0.1);
+			}
+
+			/* ================= 左侧侧边栏 ================= */
+			.sidebar {
+				width: 280px;
+				height: 100%;
+				background: var(--glass-bg);
+				border-right: 1px solid var(--glass-border);
+				display: flex;
+				flex-direction: column;
+				padding: 24px;
+				z-index: 10;
+				backdrop-filter: blur(20px);
+				transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s;
+				position: relative;
+			}
+
+			.sidebar.collapsed {
+				width: 72px;
+				padding: 24px 12px;
+			}
+
+			.sidebar-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 30px;
+				min-height: 20px;
+			}
+
+			.brand {
+				font-family: 'JetBrains Mono', monospace;
+				font-size: 14px;
+				color: var(--accent-color);
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				letter-spacing: -0.5px;
+				opacity: 0.9;
+				white-space: nowrap;
+				overflow: hidden;
+				transition: opacity 0.2s;
+			}
+
+			.brand::before {
+				content: '●';
+				font-size: 10px;
+				animation: blink 2s infinite;
+			}
+
+			@keyframes blink {
+
+				0%,
+				100% {
+					opacity: 1;
+				}
+
+				50% {
+					opacity: 0.4;
+				}
+			}
+
+			.toggle-btn {
+				background: transparent;
+				border: none;
+				color: var(--text-sub);
+				cursor: pointer;
+				font-size: 16px;
+				padding: 4px;
+				border-radius: 4px;
+				transition: 0.2s;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.toggle-btn:hover {
+				background: var(--hover-bg);
+				color: var(--text-main);
+			}
+
+			.sidebar.collapsed .brand span {
+				display: none;
+			}
+
+			.sidebar.collapsed .brand {
+				width: 0;
+				opacity: 0;
+			}
+
+			.sidebar.collapsed .sidebar-header {
+				justify-content: center;
+			}
+
+			.scroll-area {
+				flex: 1;
+				overflow-y: auto;
+				padding-right: 5px;
+				overflow-x: hidden;
+			}
+
+			.scroll-area::-webkit-scrollbar {
+				width: 0;
+			}
+
+			/* 空状态提示 */
+			.empty-state {
+				text-align: center;
+				color: var(--text-sub);
+				font-size: 12px;
+				margin-top: 40px;
+				opacity: 0.6;
+			}
+
+			/* 拖拽样式修正 */
+			.sortable-ghost {
+				opacity: 0.4;
+				background: var(--hover-bg);
+				border-radius: var(--radius-m);
+			}
+
+			.sortable-drag {
+				cursor: grabbing;
+			}
+
+			/* 增加拖拽把手的感觉 */
+			.group-header {
+				cursor: grab;
+			}
+
+			.group-header:active {
+				cursor: grabbing;
+			}
+
+			.group-item {
+				margin-bottom: 20px;
+			}
+
+			.group-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 8px 0;
+				cursor: pointer;
+				user-select: none;
+				border-bottom: 1px solid transparent;
+				transition: 0.3s;
+				min-height: 32px;
+			}
+
+			.sidebar.collapsed .group-header {
+				justify-content: center;
+				padding: 4px 0;
+			}
+
+			.group-title {
+				font-size: 12px;
+				font-weight: 700;
+				color: var(--text-sub);
+				text-transform: uppercase;
+				letter-spacing: 1px;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				transition: color 0.3s;
+				white-space: nowrap;
+			}
+
+			.sidebar.collapsed .group-title::before {
+				content: '•';
+				font-size: 16px;
+				color: var(--text-sub);
+			}
+
+			.sidebar.collapsed .group-title span {
+				display: none;
+			}
+
+			.group-item.open .group-title {
+				color: var(--accent-color);
+			}
+
+			.sidebar.collapsed .group-item.open .group-title::before {
+				color: var(--accent-color);
+			}
+
+			.arrow {
+				font-size: 10px;
+				transition: transform 0.3s;
+				opacity: 0.5;
+			}
+
+			.sidebar.collapsed .arrow {
+				display: none;
+			}
+
+			.group-item.open .arrow {
+				transform: rotate(90deg);
+			}
+
+			.bookmark-list {
+				display: none;
+				flex-direction: column;
+				gap: 6px;
+				margin-top: 10px;
+				min-height: 10px;
+				/* 保证空列表也能被拖入 */
+				padding-bottom: 10px;
+				/* 增加底部区域方便拖拽 */
+			}
+
+			.group-item.open .bookmark-list {
+				display: flex;
+				animation: fadeIn 0.3s ease;
+			}
+
+			@keyframes fadeIn {
+				from {
+					opacity: 0;
+					transform: translateY(-5px);
+				}
+
+				to {
+					opacity: 1;
+					transform: translateY(0);
+				}
+			}
+
+			.bookmark-link {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				padding: 10px 12px;
+				border-radius: var(--radius-m);
+				color: var(--text-main);
+				text-decoration: none;
+				font-size: 14px;
+				background: rgba(255, 255, 255, 0.03);
+				transition: all 0.2s;
+				border: 1px solid transparent;
+				cursor: grab;
+				/* 明确可以拖拽 */
+			}
+
+			.bookmark-link:active {
+				cursor: grabbing;
+			}
+
+			.sidebar.collapsed .bookmark-link {
+				justify-content: center;
+				padding: 10px 0;
+				background: transparent;
+			}
+
+			.sidebar.collapsed .bookmark-link span {
+				display: none;
+			}
+
+			.sidebar.collapsed .bookmark-link:hover {
+				transform: translateX(0) scale(1.1);
+				background: var(--hover-bg);
+			}
+
+			.bookmark-link:hover {
+				background: var(--hover-bg);
+				transform: translateX(4px);
+			}
+
+			.favicon {
+				width: 16px;
+				height: 16px;
+				border-radius: 4px;
+				object-fit: contain;
+			}
+
+			.sidebar-footer {
+				margin-top: 20px;
+				padding-top: 20px;
+				border-top: 1px solid var(--glass-border);
+				display: flex;
+				justify-content: space-between;
+			}
+
+			.sidebar.collapsed .sidebar-footer {
+				flex-direction: column;
+				align-items: center;
+				gap: 12px;
+			}
+
+			.tool-btn {
+				background: transparent;
+				border: none;
+				color: var(--text-sub);
+				cursor: pointer;
+				transition: 0.2s;
+				font-size: 18px;
+				width: 36px;
+				height: 36px;
+				border-radius: 8px;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+			}
+
+			.tool-btn:hover {
+				background: var(--hover-bg);
+				color: var(--text-main);
+			}
+
+			/* ================= 主内容区 ================= */
+			.main-content {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				align-items: center;
+				position: relative;
+				z-index: 1;
+			}
+
+			.dashboard {
+				text-align: center;
+				margin-bottom: 40px;
+				animation: slideUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+
+			@keyframes slideUp {
+				from {
+					opacity: 0;
+					transform: translateY(20px);
+				}
+
+				to {
+					opacity: 1;
+					transform: translateY(0);
+				}
+			}
+
+			.clock {
+				font-size: 72px;
+				font-weight: 200;
+				letter-spacing: -2px;
+				line-height: 1;
+				margin-bottom: 5px;
+				font-family: 'JetBrains Mono', monospace;
+				color: var(--text-main);
+			}
+
+			.date {
+				font-size: 16px;
+				color: var(--text-sub);
+				font-weight: 300;
+				letter-spacing: 1px;
+				text-transform: uppercase;
+			}
+
+			.search-box {
+				width: 640px;
+				max-width: 90%;
+				background: var(--input-bg);
+				border: 1px solid var(--glass-border);
+				border-radius: var(--radius-l);
+				padding: 10px;
+				backdrop-filter: blur(30px);
+				box-shadow: var(--shadow-soft);
+				transition: transform 0.3s, box-shadow 0.3s, border 0.3s;
+			}
+
+			.search-box:focus-within {
+				transform: scale(1.02);
+				border-color: var(--accent-color);
+				box-shadow: 0 30px 60px rgba(0, 0, 0, 0.2);
+			}
+
+			.search-input {
+				width: 100%;
+				height: 50px;
+				background: transparent;
+				border: none;
+				font-size: 18px;
+				color: var(--text-main);
+				padding: 0 20px;
+				text-align: center;
+				font-family: 'Inter', sans-serif;
+			}
+
+			.engine-dock {
+				display: flex;
+				justify-content: center;
+				gap: 12px;
+				margin-top: 10px;
+				flex-wrap: wrap;
+			}
+
+			.engine-pill {
+				padding: 6px 16px;
+				border-radius: 20px;
+				font-size: 12px;
+				cursor: pointer;
+				background: rgba(127, 127, 127, 0.1);
+				color: var(--text-sub);
+				transition: all 0.3s;
+				border: 1px solid transparent;
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+
+			.engine-pill:hover {
+				background: var(--hover-bg);
+				color: var(--text-main);
+			}
+
+			.engine-pill.active {
+				background: var(--accent-color);
+				color: #fff;
+				font-weight: 600;
+				box-shadow: 0 0 15px var(--accent-color);
+			}
+
+			body.theme-light .engine-pill.active,
+			body.theme-eyecare .engine-pill.active {
+				color: #fff;
+				text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+			}
+
+			.engine-icon-img {
+				width: 14px;
+				height: 14px;
+				border-radius: 50%;
+			}
+
+			/* ================= 弹窗 ================= */
+			.modal-overlay {
+				position: fixed;
+				inset: 0;
+				background: rgba(0, 0, 0, 0.5);
+				display: none;
+				justify-content: center;
+				align-items: center;
+				z-index: 100;
+				backdrop-filter: blur(5px);
+				opacity: 0;
+				transition: opacity 0.2s;
+			}
+
+			.modal-overlay.show {
+				display: flex;
+				opacity: 1;
+			}
+
+			.modal {
+				background: var(--modal-bg);
+				width: 460px;
+				max-height: 80vh;
+				border: 1px solid var(--glass-border);
+				border-radius: var(--radius-l);
+				padding: 0;
+				display: flex;
+				flex-direction: column;
+				box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+				transform: scale(0.95);
+				transition: transform 0.2s;
+				color: var(--text-main);
+			}
+
+			.modal-overlay.show .modal {
+				transform: scale(1);
+			}
+
+			.modal-header {
+				padding: 20px 30px;
+				border-bottom: 1px solid var(--glass-border);
+			}
+
+			.modal-title {
+				font-size: 18px;
+				font-weight: 600;
+				color: var(--text-main);
+			}
+
+			.modal-tabs {
+				display: flex;
+				padding: 0 30px;
+				border-bottom: 1px solid var(--glass-border);
+			}
+
+			.tab-btn {
+				padding: 15px 0;
+				margin-right: 20px;
+				background: none;
+				border: none;
+				color: var(--text-sub);
+				cursor: pointer;
+				font-size: 13px;
+				font-weight: 600;
+				border-bottom: 2px solid transparent;
+				transition: 0.2s;
+			}
+
+			.tab-btn.active {
+				color: var(--accent-color);
+				border-bottom-color: var(--accent-color);
+			}
+
+			.modal-body {
+				padding: 30px;
+				overflow-y: auto;
+				flex: 1;
+			}
+
+			.tab-content {
+				display: none;
+			}
+
+			.tab-content.active {
+				display: block;
+			}
+
+			.form-group {
+				margin-bottom: 20px;
+			}
+
+			.form-label {
+				display: block;
+				font-size: 12px;
+				color: var(--text-sub);
+				margin-bottom: 8px;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+			}
+
+			.form-input {
+				width: 100%;
+				padding: 12px;
+				background: var(--bg-color);
+				border: 1px solid var(--glass-border);
+				border-radius: 8px;
+				color: var(--text-main);
+				font-size: 14px;
+				font-family: 'JetBrains Mono', monospace;
+			}
+
+			.form-input:focus {
+				border-color: var(--accent-color);
+			}
+
+			.engine-list {
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				margin-bottom: 20px;
+			}
+
+			.engine-item {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				background: var(--hover-bg);
+				padding: 10px;
+				border-radius: 8px;
+			}
+
+			.engine-info {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				font-size: 14px;
+			}
+
+			.engine-del-btn {
+				color: var(--danger-color);
+				cursor: pointer;
+				padding: 5px;
+				font-size: 18px;
+			}
+
+			.theme-options {
+				display: flex;
+				gap: 15px;
+			}
+
+			.theme-card {
+				flex: 1;
+				padding: 15px;
+				border-radius: 12px;
+				cursor: pointer;
+				border: 2px solid transparent;
+				background: var(--hover-bg);
+				text-align: center;
+				transition: 0.2s;
+			}
+
+			.theme-card:hover {
+				transform: translateY(-2px);
+			}
+
+			.theme-card.active {
+				border-color: var(--accent-color);
+				background: rgba(127, 127, 127, 0.05);
+			}
+
+			.theme-preview {
+				width: 100%;
+				height: 40px;
+				border-radius: 6px;
+				margin-bottom: 8px;
+				border: 1px solid rgba(0, 0, 0, 0.1);
+			}
+
+			.modal-btns {
+				display: flex;
+				justify-content: flex-end;
+				gap: 10px;
+				margin-top: 30px;
+				padding: 0 30px 30px;
+			}
+
+			.btn {
+				padding: 10px 24px;
+				border-radius: 8px;
+				font-size: 14px;
+				cursor: pointer;
+				border: none;
+				font-weight: 600;
+			}
+
+			.btn-sub {
+				background: rgba(127, 127, 127, 0.2);
+				color: var(--text-sub);
+			}
+
+			.btn-sub:hover {
+				background: rgba(127, 127, 127, 0.3);
+				color: var(--text-main);
+			}
+
+			.btn-primary {
+				background: var(--accent-color);
+				color: #fff;
+			}
+
+			#contextMenu {
+				position: absolute;
+				background: var(--modal-bg);
+				border: 1px solid var(--glass-border);
+				border-radius: 8px;
+				padding: 6px;
+				display: none;
+				flex-direction: column;
+				min-width: 140px;
+				z-index: 200;
+				box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+			}
+
+			.ctx-item {
+				padding: 8px 12px;
+				font-size: 13px;
+				cursor: pointer;
+				border-radius: 4px;
+				color: var(--text-main);
+			}
+
+			.ctx-item:hover {
+				background: var(--accent-color);
+				color: #fff;
+			}
+
+			.ctx-item.delete:hover {
+				background: #ff4757;
+				color: #fff;
+			}
+		</style>
+	</head>
+	<body class="">
+		<div class="bg-overlay" id="bgOverlay"></div>
+
+		<aside class="sidebar" id="sidebar">
+			<div class="sidebar-header">
+				<div class="brand"><span>NAV_OS_V5</span></div>
+				<button class="toggle-btn" onclick="toggleSidebar()" title="Toggle Sidebar">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+						stroke-linecap="round" stroke-linejoin="round">
+						<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+						<line x1="9" y1="3" x2="9" y2="21"></line>
+					</svg>
+				</button>
+			</div>
+			<div class="scroll-area" id="sidebarContent"></div>
+			<div class="sidebar-footer">
+				<button class="tool-btn" onclick="openInputModal('group')" title="New Group">+</button>
+				<button class="tool-btn" onclick="openSettings()" title="Settings">⚙</button>
+				<!-- 导入导出区域 -->
+				<div style="display: flex; gap: 5px;">
+					<button class="tool-btn" onclick="importData()" title="Import JSON">↑</button>
+					<button class="tool-btn" onclick="exportData()" title="Export JSON">↓</button>
+				</div>
+				<input type="file" id="importFile" style="display: none;" accept=".json" onchange="handleImport(this)">
+			</div>
+		</aside>
+
+		<main class="main-content">
+			<div class="dashboard">
+				<div class="clock" id="clock">00:00</div>
+				<div class="date" id="date">SYSTEM READY</div>
+			</div>
+			<div class="search-box">
+				<input type="text" class="search-input" id="searchInput" placeholder="Search..." autofocus
+					autocomplete="off">
+				<div class="engine-dock" id="engineDock"></div>
+			</div>
+		</main>
+
+		<!-- 输入弹窗 -->
+		<div class="modal-overlay" id="inputModal">
+			<div class="modal" style="height: auto;">
+				<div class="modal-header">
+					<div class="modal-title" id="inputModalTitle">TITLE</div>
+				</div>
+				<div class="modal-body">
+					<div class="form-group">
+						<label class="form-label">Name</label>
+						<input type="text" class="form-input" id="inputName">
+					</div>
+					<div class="form-group" id="urlGroup">
+						<label class="form-label">URL</label>
+						<input type="text" class="form-input" id="inputUrl">
+					</div>
+				</div>
+				<div class="modal-btns">
+					<button class="btn btn-sub" onclick="closeModal()">CANCEL</button>
+					<button class="btn btn-primary" onclick="confirmInputModal()">CONFIRM</button>
+				</div>
+			</div>
+		</div>
+
+		<!-- 设置弹窗 -->
+		<div class="modal-overlay" id="settingsModal">
+			<div class="modal">
+				<div class="modal-header">
+					<div class="modal-title">SETTINGS</div>
+				</div>
+				<div class="modal-tabs">
+					<button class="tab-btn active" data-tab="bg" onclick="switchTab('bg')">Theme</button>
+					<button class="tab-btn" data-tab="engines" onclick="switchTab('engines')">Engines</button>
+				</div>
+				<div class="modal-body tab-content active" id="tab-bg">
+					<div class="form-group">
+						<label class="form-label">Color Theme</label>
+						<div class="theme-options">
+							<div class="theme-card" id="theme-dark" onclick="setTheme('dark')">
+								<div class="theme-preview" style="background:#111; border:1px solid #333;"></div>
+								<small>Dark</small>
+							</div>
+							<div class="theme-card" id="theme-light" onclick="setTheme('light')">
+								<div class="theme-preview" style="background:#f2f2f7; border:1px solid #ccc;"></div>
+								<small>Light</small>
+							</div>
+							<div class="theme-card" id="theme-eyecare" onclick="setTheme('eyecare')">
+								<div class="theme-preview" style="background:#e8e0c5; border:1px solid #d0c0a0;"></div>
+								<small>Eye Care</small>
+							</div>
+						</div>
+					</div>
+					<hr style="border:0; border-top:1px solid var(--glass-border); margin: 20px 0;">
+					<div class="form-group">
+						<label class="form-label">Background Image URL</label>
+						<input type="text" class="form-input" id="bgInput" placeholder="Leave empty for pure color">
+					</div>
+					<div class="form-group">
+						<label class="form-label">Blur (0-50px)</label>
+						<input type="number" class="form-input" id="blurInput" min="0" max="50">
+					</div>
+				</div>
+				<div class="modal-body tab-content" id="tab-engines">
+					<div class="engine-list" id="engineListContainer"></div>
+					<div style="border-top: 1px solid var(--glass-border); padding-top: 20px;">
+						<h4 style="color:var(--text-main); margin-bottom:10px;">Add New Engine</h4>
+						<div class="form-group">
+							<input type="text" class="form-input" id="newEngName" placeholder="Name">
+						</div>
+						<div class="form-group">
+							<input type="text" class="form-input" id="newEngUrl" placeholder="URL (Use %s for query)">
+						</div>
+						<button class="btn btn-primary" style="width:100%" onclick="addEngine()">Add Engine</button>
+					</div>
+				</div>
+				<div class="modal-btns">
+					<button class="btn btn-sub" onclick="closeModal()">CLOSE</button>
+					<button class="btn btn-primary" onclick="saveSettings()">SAVE</button>
+				</div>
+			</div>
+		</div>
+
+		<div id="contextMenu"></div>
+
+		<script>
+			// ================== 1. 初始化数据 (Empty & Safe Mode) ==================
+			const defaultLinks = [];
+
+			const defaultEngines = [{
+					name: "Google",
+					url: "https://www.google.com/search?q=%s",
+					icon: "https://google.com/favicon.ico"
+				},
+				{
+					name: "Baidu",
+					url: "https://www.baidu.com/s?wd=%s",
+					icon: "https://www.baidu.com/favicon.ico"
+				},
+				{
+					name: "Bing",
+					url: "https://www.bing.com/search?q=%s",
+					icon: "https://bing.com/favicon.ico"
+				}
+			];
+
+			const defaultSettings = {
+				bgUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop',
+				blur: 10,
+				engines: defaultEngines,
+				theme: 'dark',
+				sidebarCollapsed: false
+			};
+
+			let data = JSON.parse(localStorage.getItem('navos_v5_data'));
+			if (!data) data = defaultLinks;
+
+			let localSettings = JSON.parse(localStorage.getItem('navos_v5_settings')) || {};
+
+			if (!localStorage.getItem('navos_cleanup_v1')) {
+				localSettings.engines = defaultEngines;
+				data = [];
+				localStorage.setItem('navos_cleanup_v1', 'true');
+				localStorage.setItem('navos_v5_data', JSON.stringify(data));
+			}
+
+			let settings = Object.assign({}, defaultSettings, localSettings);
+			if (!['dark', 'light', 'eyecare'].includes(settings.theme)) settings.theme = 'dark';
+
+			let currentEngineIndex = 0;
+			let modalAction = null;
+			let tempTheme = settings.theme;
+
+			function getFavicon(url) {
+				try {
+					return `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=32`;
+				} catch {
+					return '';
+				}
+			}
+
+			// ================== 2. 渲染核心 ==================
+			function renderAll() {
+				renderSidebar();
+				renderEngines();
+				applySettings();
+			}
+
+			function renderSidebar() {
+				const container = document.getElementById('sidebarContent');
+				const sidebar = document.getElementById('sidebar');
+
+				if (settings.sidebarCollapsed) sidebar.classList.add('collapsed');
+				else sidebar.classList.remove('collapsed');
+
+				if (data.length === 0) {
+					container.innerHTML = '<div class="empty-state">Right click or press +<br>to add groups</div>';
+					return;
+				}
+
+				let html = '';
+				data.forEach((group, gIdx) => {
+					let linksHtml = '';
+					group.links.forEach((link, lIdx) => {
+						linksHtml += `
+            <a href="${link.url}" target="_blank" class="bookmark-link" 
+               data-id="${lIdx}" 
+               oncontextmenu="showContext(event, 'link', ${gIdx}, ${lIdx})" title="${link.name}">
+                <img src="${getFavicon(link.url)}" class="favicon" onerror="this.style.opacity=0">
+                <span>${link.name}</span>
+                <input type="hidden" value="${link.url}" class="link-url-hidden">
+            </a>`;
+					});
+					html += `
+        <div class="group-item ${group.isOpen ? 'open' : ''}" data-group-id="${gIdx}">
+            <div class="group-header" onclick="toggleGroup(${gIdx})" oncontextmenu="showContext(event, 'group', ${gIdx})" title="${group.title}">
+                <div class="group-title"><span class="arrow">▶</span> <span>${group.title}</span></div>
+            </div>
+            <div class="bookmark-list" data-group-index="${gIdx}">
+                ${linksHtml}
+            </div>
+        </div>`;
+				});
+				container.innerHTML = html;
+
+				initSortable();
+			}
+
+			// ================== 3. 拖拽逻辑 (Sortable.js) ==================
+			function initSortable() {
+				const container = document.getElementById('sidebarContent');
+
+				Sortable.create(container, {
+					animation: 150,
+					handle: '.group-header',
+					ghostClass: 'sortable-ghost',
+					onEnd: function() {
+						syncDataFromDOM();
+					}
+				});
+
+				document.querySelectorAll('.bookmark-list').forEach(el => {
+					Sortable.create(el, {
+						group: 'shared-links',
+						animation: 150,
+						ghostClass: 'sortable-ghost',
+						onEnd: function() {
+							syncDataFromDOM();
+						}
+					});
+				});
+			}
+
+			function syncDataFromDOM() {
+				const newGroups = [];
+				const groupEls = document.querySelectorAll('#sidebarContent > .group-item');
+
+				groupEls.forEach((gEl) => {
+					const titleEl = gEl.querySelector('.group-title span:last-child');
+					const title = titleEl ? titleEl.innerText : 'Untitled';
+					const isOpen = gEl.classList.contains('open');
+
+					const newLinks = [];
+					const linkEls = gEl.querySelectorAll('.bookmark-list .bookmark-link');
+					linkEls.forEach(lEl => {
+						const name = lEl.querySelector('span').innerText;
+						const url = lEl.querySelector('.link-url-hidden').value;
+						newLinks.push({
+							name,
+							url
+						});
+					});
+
+					newGroups.push({
+						title,
+						isOpen,
+						links: newLinks
+					});
+				});
+
+				data = newGroups;
+				localStorage.setItem('navos_v5_data', JSON.stringify(data));
+				renderSidebar();
+			}
+
+			function renderEngines() {
+				const dock = document.getElementById('engineDock');
+				let html = '';
+				settings.engines.forEach((eng, idx) => {
+					const activeClass = idx === currentEngineIndex ? 'active' : '';
+					const iconSrc = eng.icon || getFavicon(eng.url.replace('%s', ''));
+					html += `
+        <div class="engine-pill ${activeClass}" onclick="switchEngine(${idx})">
+            <img src="${iconSrc}" class="engine-icon-img">
+            ${eng.name}
+        </div>`;
+				});
+				dock.innerHTML = html;
+				const current = settings.engines[currentEngineIndex];
+				document.getElementById('searchInput').placeholder = `Search with ${current ? current.name : '...'}`;
+			}
+
+			function applySettings() {
+				if (settings.bgUrl) document.body.style.backgroundImage = `url('${settings.bgUrl}')`;
+				else document.body.style.backgroundImage = 'none';
+				document.getElementById('bgOverlay').style.backdropFilter = `blur(${settings.blur}px)`;
+				document.body.className = '';
+				if (settings.theme === 'light') document.body.classList.add('theme-light');
+				else if (settings.theme === 'eyecare') document.body.classList.add('theme-eyecare');
+			}
+
+			// ================== 4. 逻辑操作 ==================
+			function toggleGroup(idx) {
+				if (data[idx]) {
+					data[idx].isOpen = !data[idx].isOpen;
+					saveData();
+				}
+			}
+
+			function toggleSidebar() {
+				settings.sidebarCollapsed = !settings.sidebarCollapsed;
+				saveSettingsToLocal();
+			}
+
+			function switchEngine(idx) {
+				currentEngineIndex = idx;
+				renderEngines();
+				document.getElementById('searchInput').focus();
+			}
+
+			function saveData() {
+				localStorage.setItem('navos_v5_data', JSON.stringify(data));
+				renderSidebar();
+			}
+
+			function saveSettingsToLocal() {
+				localStorage.setItem('navos_v5_settings', JSON.stringify(settings));
+				renderAll();
+			}
+
+			// ================== 5. 设置 & 主题逻辑 ==================
+			function openSettings() {
+				document.getElementById('bgInput').value = settings.bgUrl;
+				document.getElementById('blurInput').value = settings.blur;
+				tempTheme = settings.theme;
+				updateThemeCards(tempTheme);
+				renderEngineListInSettings();
+				document.getElementById('settingsModal').classList.add('show');
+			}
+
+			function setTheme(themeName) {
+				tempTheme = themeName;
+				updateThemeCards(themeName);
+			}
+
+			function updateThemeCards(activeTheme) {
+				document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+				const target = document.getElementById(`theme-${activeTheme}`);
+				if (target) target.classList.add('active');
+			}
+
+			function saveSettings() {
+				settings.bgUrl = document.getElementById('bgInput').value;
+				settings.blur = document.getElementById('blurInput').value;
+				settings.theme = tempTheme;
+				saveSettingsToLocal();
+				closeModal();
+			}
+
+			function renderEngineListInSettings() {
+				const container = document.getElementById('engineListContainer');
+				let html = '';
+				settings.engines.forEach((eng, idx) => {
+					html += `
+        <div class="engine-item">
+            <div class="engine-info">
+                <img src="${eng.icon || getFavicon(eng.url.replace('%s',''))}" style="width:16px;height:16px;">
+                <b>${eng.name}</b>
+            </div>
+            <div class="engine-del-btn" onclick="removeEngine(${idx})">×</div>
+        </div>`;
+				});
+				container.innerHTML = html;
+			}
+
+			function addEngine() {
+				const name = document.getElementById('newEngName').value.trim();
+				const url = document.getElementById('newEngUrl').value.trim();
+				if (!name || !url) return alert('Fill all fields');
+				if (!url.includes('%s')) return alert('URL must contain "%s"');
+				settings.engines.push({
+					name,
+					url,
+					icon: getFavicon(url.replace('%s', ''))
+				});
+				document.getElementById('newEngName').value = '';
+				document.getElementById('newEngUrl').value = '';
+				renderEngineListInSettings();
+			}
+
+			function removeEngine(idx) {
+				if (settings.engines.length <= 1) return;
+				settings.engines.splice(idx, 1);
+				renderEngineListInSettings();
+			}
+
+			// ================== 6. UI 通用 ==================
+			const inputModal = document.getElementById('inputModal');
+			const settingsModal = document.getElementById('settingsModal');
+			const nameInput = document.getElementById('inputName');
+			const urlInput = document.getElementById('inputUrl');
+
+			function openInputModal(type, gIdx, lIdx) {
+				modalAction = {
+					type,
+					gIdx,
+					lIdx
+				};
+				inputModal.classList.add('show');
+				nameInput.value = '';
+				urlInput.value = '';
+
+				const titleMap = {
+					'group': 'NEW GROUP',
+					'edit_group': 'RENAME GROUP',
+					'link': 'NEW LINK',
+					'edit_link': 'EDIT LINK'
+				};
+				document.getElementById('inputModalTitle').innerText = titleMap[type] || 'EDIT';
+
+				document.getElementById('urlGroup').style.display = (type === 'group' || type === 'edit_group') ? 'none' :
+					'block';
+
+				if (type === 'edit_link') {
+					const item = data[gIdx].links[lIdx];
+					nameInput.value = item.name;
+					urlInput.value = item.url;
+				} else if (type === 'edit_group') {
+					nameInput.value = data[gIdx].title;
+				}
+				setTimeout(() => nameInput.focus(), 100);
+			}
+
+			function confirmInputModal() {
+				const name = nameInput.value.trim();
+				const url = urlInput.value.trim();
+				if (!name) return;
+
+				if (modalAction.type === 'group') {
+					data.push({
+						title: name,
+						isOpen: true,
+						links: []
+					});
+				} else if (modalAction.type === 'edit_group') {
+					data[modalAction.gIdx].title = name;
+				} else if (modalAction.type === 'link') {
+					if (!url) return;
+					data[modalAction.gIdx].links.push({
+						name,
+						url: fixUrl(url)
+					});
+					data[modalAction.gIdx].isOpen = true;
+				} else if (modalAction.type === 'edit_link') {
+					if (!url) return;
+					data[modalAction.gIdx].links[modalAction.lIdx] = {
+						name,
+						url: fixUrl(url)
+					};
+				}
+				saveData();
+				closeModal();
+			}
+
+			function switchTab(tabName) {
+				document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+				document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+				document.querySelector(`button[data-tab="${tabName}"]`).classList.add('active');
+				document.getElementById(`tab-${tabName}`).classList.add('active');
+			}
+
+			function closeModal() {
+				inputModal.classList.remove('show');
+				settingsModal.classList.remove('show');
+			}
+
+			function fixUrl(url) {
+				return url.startsWith('http') ? url : 'https://' + url;
+			}
+
+			document.getElementById('searchInput').addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') {
+					const q = e.target.value.trim();
+					if (!q) return;
+					window.open(settings.engines[currentEngineIndex].url.replace('%s', encodeURIComponent(q)), '_blank');
+				}
+			});
+			setInterval(() => {
+				const now = new Date();
+				document.getElementById('clock').innerText = now.toLocaleTimeString('en-US', {
+					hour12: false,
+					hour: '2-digit',
+					minute: '2-digit'
+				});
+				document.getElementById('date').innerText = now.toLocaleDateString('zh-CN', {
+					weekday: 'short',
+					month: 'short',
+					day: 'numeric'
+				}).toUpperCase();
+			}, 1000);
+
+			const ctxMenu = document.getElementById('contextMenu');
+
+			function showContext(e, type, gIdx, lIdx) {
+				e.preventDefault();
+				ctxMenu.style.display = 'flex';
+				ctxMenu.style.left = e.pageX + 'px';
+				ctxMenu.style.top = e.pageY + 'px';
+				let html = '';
+				if (type === 'group') {
+					html = `<div class="ctx-item" onclick="openInputModal('link', ${gIdx})">Add Link</div>
+                <div class="ctx-item" onclick="openInputModal('edit_group', ${gIdx})">Rename Group</div>
+                <div class="ctx-item delete" onclick="delItem('group', ${gIdx})">Delete Group</div>`;
+				} else {
+					html = `<div class="ctx-item" onclick="openInputModal('edit_link', ${gIdx}, ${lIdx})">Edit</div>
+                <div class="ctx-item delete" onclick="delItem('link', ${gIdx}, ${lIdx})">Delete</div>`;
+				}
+				ctxMenu.innerHTML = html;
+			}
+			document.addEventListener('click', () => ctxMenu.style.display = 'none');
+
+			function delItem(type, gIdx, lIdx) {
+				if (type === 'group') {
+					if (confirm('Delete Group?')) data.splice(gIdx, 1);
+				} else {
+					data[gIdx].links.splice(lIdx, 1);
+				}
+				saveData();
+			}
+
+			// ================== 导入导出功能 ==================
+			function exportData() {
+				const blob = new Blob([JSON.stringify({
+					data,
+					settings
+				})], {
+					type: 'application/json'
+				});
+				const a = document.createElement('a');
+				a.href = URL.createObjectURL(blob);
+				a.download = 'navos_backup.json';
+				a.click();
+			}
+
+			function importData() {
+				document.getElementById('importFile').click();
+			}
+
+			function handleImport(input) {
+				const file = input.files[0];
+				if (!file) return;
+
+				const reader = new FileReader();
+				reader.onload = function(e) {
+					try {
+						const json = JSON.parse(e.target.result);
+						if (json.data && Array.isArray(json.data)) {
+							if (confirm('此操作将覆盖当前所有数据，确定继续吗？')) {
+								data = json.data;
+								if (json.settings) {
+									// 仅合并安全设置，保留部分本地偏好如主题等（可选）
+									// 这里选择全量覆盖，保证还原完全一致
+									settings = Object.assign({}, defaultSettings, json.settings);
+								}
+								saveData();
+								saveSettingsToLocal();
+								alert('导入成功！');
+								location.reload(); // 刷新页面确保所有状态正确应用
+							}
+						} else {
+							alert('无效的备份文件格式');
+						}
+					} catch (err) {
+						alert('文件解析失败: ' + err.message);
+					}
+					// 清空 input 允许重复导入同一个文件
+					input.value = '';
+				};
+				reader.readAsText(file);
+			}
+
+			renderAll();
+			// ============================================================
+			//  无UI修改版：本地文件夹背景支持 (拖拽文件夹 或 双击输入框)
+			// ============================================================
+
+			(function initLocalFolderSupport() {
+				const bgInput = document.getElementById('bgInput');
+				if (!bgInput) return;
+
+				// --- 1. 核心：支持拖拽文件夹到输入框 ---
+				bgInput.addEventListener('dragover', (e) => {
+					e.preventDefault(); // 允许放置
+					bgInput.style.borderColor = 'var(--accent-color)'; // 视觉反馈(可选)
+				});
+
+				bgInput.addEventListener('dragleave', (e) => {
+					e.preventDefault();
+					bgInput.style.borderColor = ''; // 恢复边框
+				});
+
+				bgInput.addEventListener('drop', async (e) => {
+					e.preventDefault();
+					bgInput.style.borderColor = '';
+
+					const items = e.dataTransfer.items;
+					if (items && items.length > 0) {
+						// 获取拖入的第一个项目
+						const item = items[0];
+						// 尝试获取文件系统入口
+						const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+
+						if (entry && entry.isDirectory) {
+							// 如果是文件夹，开始处理
+							console.log('检测到文件夹拖入:', entry.name);
+							bgInput.value = `[扫描中...] ${entry.name}`;
+							await processDirectoryEntry(entry);
+						} else {
+							// 如果不是文件夹（例如普通文本或单个文件），保持默认行为或做其他处理
+							// 这里我们只处理文件夹，其他情况交还给浏览器或忽略
+						}
+					}
+				});
+
+				// --- 2. 辅助：双击输入框也能选文件夹 (既然不能改UI，藏个快捷操作) ---
+				bgInput.addEventListener('dblclick', async () => {
+					try {
+						// 使用现代 API 选择文件夹
+						const dirHandle = await window.showDirectoryPicker();
+						bgInput.value = `[扫描中...] ${dirHandle.name}`;
+						await processDirectoryHandle(dirHandle);
+					} catch (err) {
+						if (err.name !== 'AbortError') console.error(err);
+					}
+				});
+
+				// --- 逻辑实现 ---
+
+				// 方式 A: 处理拖拽的 WebkitEntry (递归扫描)
+				async function processDirectoryEntry(dirEntry) {
+					let images = [];
+
+					// 定义递归读取函数
+					async function readEntry(entry) {
+						if (entry.isFile) {
+							if (isImageFile(entry.name)) {
+								images.push(entry);
+							}
+						} else if (entry.isDirectory) {
+							const dirReader = entry.createReader();
+							const entries = await new Promise((resolve) => {
+								dirReader.readEntries((results) => resolve(results), (err) => resolve([]));
+							});
+							for (let i = 0; i < entries.length; i++) {
+								await readEntry(entries[i]);
+							}
+						}
+					}
+
+					await readEntry(dirEntry);
+					applyRandomImageFromEntries(images, dirEntry.name);
+				}
+
+				// 方式 B: 处理 showDirectoryPicker 的 Handle
+				async function processDirectoryHandle(dirHandle) {
+					let images = [];
+					for await (const entry of dirHandle.values()) {
+						if (entry.kind === 'file' && isImageFile(entry.name)) {
+							const file = await entry.getFile();
+							images.push(file);
+						}
+					}
+					applyRandomImageFromFiles(images, dirHandle.name);
+				}
+
+				// 工具：判断是否为图片
+				function isImageFile(name) {
+					return /\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(name);
+				}
+
+				// 应用背景 (针对 Entry 模式)
+				function applyRandomImageFromEntries(entryList, folderName) {
+					if (entryList.length === 0) {
+						bgInput.value = `[错误] 文件夹 "${folderName}" 内无图片`;
+						return;
+					}
+					const randomEntry = entryList[Math.floor(Math.random() * entryList.length)];
+					randomEntry.file((file) => {
+						setBlobBackground(file, folderName, entryList.length);
+					});
+				}
+
+				// 应用背景 (针对 File 对象模式)
+				function applyRandomImageFromFiles(fileList, folderName) {
+					if (fileList.length === 0) {
+						bgInput.value = `[错误] 文件夹 "${folderName}" 内无图片`;
+						return;
+					}
+					const randomFile = fileList[Math.floor(Math.random() * fileList.length)];
+					setBlobBackground(randomFile, folderName, fileList.length);
+				}
+
+				// 最终设置背景并更新输入框文本
+				function setBlobBackground(file, folderName, count) {
+					const blobUrl = URL.createObjectURL(file);
+
+					// 应用到 DOM
+					document.body.style.backgroundImage = `url('${blobUrl}')`;
+
+					// 更新 Settings 对象 (虽然不持久化，但在当前会话保持状态)
+					// 假设全局有 settings 对象
+					if (typeof settings !== 'undefined') {
+						settings.bgUrl = blobUrl;
+					}
+
+					// UI 反馈
+					bgInput.value = `[本地文件夹] ${folderName} (选中: ${file.name})`;
+
+					// 提示用户不要手动保存，因为 blob url 下次会失效
+					// (根据需求"不考虑持久化"，这里不需要做额外处理)
+				}
+
+			})();
+		</script>
+	</body>
+</html>
